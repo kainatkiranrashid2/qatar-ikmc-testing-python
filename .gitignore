@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+.venv/
+build/
+dist/
+
+.env
+
+log.txt
+service_stdout.log
+service_stderr.log
+resized_image_*.jpg
+gray_image_*.jpg
+canny_image_*.jpg

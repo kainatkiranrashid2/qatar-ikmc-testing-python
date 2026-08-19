@@ -8,6 +8,12 @@ from pathlib import Path
 from PIL import Image
 from rapidfuzz import fuzz
 
+import sys
+from paths import get_base_dir, get_resource_dir
+
+BASE_DIR = get_base_dir()
+LOG_PATH = BASE_DIR / "log.txt"
+
 def draw_rois(image_path, rois, output_path):
     """
     Draw rectangles around ROIs on the image and save the result.
@@ -224,7 +230,7 @@ def get_rois(image_path, image, image_height, image_width, roi_index):
     if roi_index >= len(rois) or roi_index < 0:
         return []
     
-    with open('log.txt', 'a') as f:
+    with open(LOG_PATH, 'a') as f:
         f.write(f"Using ROI list {roi_index} for {image_height}x{image_width} image {image_path}.\n")
     
     selected_rois = rois[roi_index]
@@ -447,8 +453,17 @@ def analyze_groups(grouped_circles, gray_image, question_number, intensity_thres
 
     print(f"Final results: {results}")
     return results, grouped_circles
-# 
-reader = easyocr.Reader(['en'], gpu=False)  # Disable GPU for simplicity
+#
+if getattr(sys, "frozen", False):
+    # Frozen bundle: models are shipped in _internal/easyocr_models, never hit the network.
+    reader = easyocr.Reader(
+        ['en'],
+        gpu=False,
+        model_storage_directory=str(get_resource_dir() / "easyocr_models"),
+        download_enabled=False,
+    )
+else:
+    reader = easyocr.Reader(['en'], gpu=False)  # Disable GPU for simplicity
 
 def extract_roll_number(image_path):
     

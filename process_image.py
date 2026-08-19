@@ -6,6 +6,10 @@ from utils import *
 from pathlib import Path
 from PIL import Image
 
+from paths import get_base_dir
+
+BASE_DIR = get_base_dir()
+
 class TimeoutException(Exception):
     pass
 
@@ -90,9 +94,9 @@ def process_image(path_image):
             try:
                 # Preprocess the ROI
                 resized_image, gray_image, canny_image = preprocess_image(roi, width_img, height_img)
-                cv2.imwrite(f"resized_image_{i}.jpg", resized_image)
-                cv2.imwrite(f"gray_image_{i}.jpg", gray_image)
-                cv2.imwrite(f"canny_image_{i}.jpg", canny_image)
+                cv2.imwrite(str(BASE_DIR / f"resized_image_{i}.jpg"), resized_image)
+                cv2.imwrite(str(BASE_DIR / f"gray_image_{i}.jpg"), gray_image)
+                cv2.imwrite(str(BASE_DIR / f"canny_image_{i}.jpg"), canny_image)
                 
                 # Find contours from Canny (catches unfilled bubbles)
                 contours, _ = cv2.findContours(canny_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
