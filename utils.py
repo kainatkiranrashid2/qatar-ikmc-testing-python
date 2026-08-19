@@ -153,8 +153,68 @@ def get_roi_list(image_height, image_width):
         rois = roi_975_1304
     elif image_height == 4678 and image_width == 3308:
         rois = roi_3308_4678
+    # IKMC 2026 Qatar new dimensions
+    elif image_height == 5036 and image_width == 3515:
+        rois = roi_3515_5036
+    elif image_height == 4461 and image_width == 3115:
+        rois = roi_3115_4461
+    elif image_height == 4996 and image_width == 3490:
+        rois = roi_3490_4996
+    elif image_height == 5419 and image_width == 3755:
+        rois = roi_3755_5419
+    elif image_height == 4990 and image_width == 3421:
+        rois = roi_3421_4990
+    elif image_height == 4434 and image_width == 3005:
+        rois = roi_3005_4434
+    elif image_height == 4563 and image_width == 3117:
+        rois = roi_3117_4563
+    elif image_height == 4761 and image_width == 3223:
+        rois = roi_3223_4761
+    elif image_height == 4667 and image_width == 3138:
+        rois = roi_3138_4667
+    elif image_height == 5200 and image_width == 3582:
+        rois = roi_3582_5200
+    elif image_height == 4792 and image_width == 3296:
+        rois = roi_3296_4792
+    elif image_height == 1685 and image_width == 1241:
+        rois = roi_1241_1685
     else:
-        raise ValueError("Image dimensions do not match any predefined ROI lists.")
+        # Dynamic fallback: compute ROI from known ratios (calibrated from 1656x2338 reference)
+        # Ratios: x1=10.9%, col_gap=27.2%, y=47.0%, w=30.2%, h=43.0%
+        print(f"Dynamic ROI fallback for {image_width}x{image_height}")
+        x1 = round(0.109 * image_width)
+        x2 = round((0.109 + 0.272) * image_width)
+        x3 = round((0.109 + 0.544) * image_width)
+        y  = round(0.470 * image_height)
+        w  = round(0.302 * image_width)
+        h  = round(0.430 * image_height)
+        rois = [
+            [  # base
+                {"x": x1,      "y": y,    "width": w, "height": h},
+                {"x": x2,      "y": y,    "width": w, "height": h},
+                {"x": x3,      "y": y,    "width": w, "height": h},
+            ],
+            [  # y shift up
+                {"x": x1,      "y": y - round(0.007 * image_height), "width": w, "height": h},
+                {"x": x2,      "y": y - round(0.007 * image_height), "width": w, "height": h},
+                {"x": x3,      "y": y - round(0.007 * image_height), "width": w, "height": h},
+            ],
+            [  # y shift down
+                {"x": x1,      "y": y + round(0.007 * image_height), "width": w, "height": h},
+                {"x": x2,      "y": y + round(0.007 * image_height), "width": w, "height": h},
+                {"x": x3,      "y": y + round(0.007 * image_height), "width": w, "height": h},
+            ],
+            [  # x shift left
+                {"x": x1 - round(0.010 * image_width), "y": y, "width": w, "height": h},
+                {"x": x2 - round(0.010 * image_width), "y": y, "width": w, "height": h},
+                {"x": x3 - round(0.010 * image_width), "y": y, "width": w, "height": h},
+            ],
+            [  # x shift right
+                {"x": x1 + round(0.010 * image_width), "y": y, "width": w, "height": h},
+                {"x": x2 + round(0.010 * image_width), "y": y, "width": w, "height": h},
+                {"x": x3 + round(0.010 * image_width), "y": y, "width": w, "height": h},
+            ],
+        ]
 
     return rois
 
@@ -210,12 +270,14 @@ def preprocess_image(image, width, height):
     L2gradient = L2Gradient )
     return resized_image, gray_image, canny_image
 
-def find_circles(contours):
+def find_circles(contours, area_min=2500, area_max=7000):
     """
     Find circle-like contours based on area and circularity.
 
     Parameters:
         contours (list): List of contours.
+        area_min (int): Minimum contour area threshold.
+        area_max (int): Maximum contour area threshold.
 
     Returns:
         list: List of circle contours.
@@ -223,10 +285,10 @@ def find_circles(contours):
     circle_contours = []
     for cnt in contours:
         area = cv2.contourArea(cnt)
-        if 4000 < area < 5500:  # Adjusted area threshold
+        if area_min < area < area_max:
             perimeter = cv2.arcLength(cnt, True)
             circularity = 4 * np.pi * area / (perimeter * perimeter + 1e-5)
-            if 0.65 <= circularity <= 0.82:
+            if 0.5 <= circularity <= 0.88:
                 circle_contours.append(cnt)
     return circle_contours
 
@@ -245,7 +307,8 @@ def group_circles_by_row(circle_centers):
     current_group = [circle_centers[0]]
 
     for i in range(1, len(circle_centers)):
-        if abs(circle_centers[i][1] - current_group[-1][1]) <= 4:
+        if abs(circle_centers[i][1] - current_group[-1][1]) <= 15:
+            print(f"DEBUG y_tol: grouping {circle_centers[i]} with prev")
             current_group.append(circle_centers[i])
         else:
             grouped_circles.append(current_group)
@@ -286,7 +349,7 @@ def fill_missing_coordinates(groups, complete_group):
 
     return completed_groups
 
-def analyze_groups(grouped_circles, gray_image, question_number):
+def analyze_groups(grouped_circles, gray_image, question_number, intensity_threshold=20):
     """
     Analyze each group of circles to determine the filled circle(s).
     Detects multiple filled bubbles and returns comma-separated answers when applicable.
@@ -359,7 +422,7 @@ def analyze_groups(grouped_circles, gray_image, question_number):
         max_intensity = max(circle_intensities)
         
         # Calculate threshold to determine filled vs unfilled
-        THRESHOLD = 20  # Adjustable (recommended range: 15–30)
+        THRESHOLD = intensity_threshold
         print(f"Using threshold: {THRESHOLD}, Average intensity: {avg_intensity}")
 
         # Find all filled circles (significantly lower intensity than max)

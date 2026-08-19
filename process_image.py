@@ -55,6 +55,11 @@ def process_image(path_image):
     print(f"Image Height: {img.shape[0]}, Width: {img.shape[1]}")
     imgHeight, imgWidth = img.shape[0], img.shape[1]
 
+    # Dimension-specific area threshold for circle detection
+    area_min = 500 if (imgHeight == 3508 and imgWidth == 2480) else 2500
+    area_max = 5000 if (imgHeight == 3508 and imgWidth == 2480) else 7000
+    intensity_threshold = 80 if (imgHeight == 3508 and imgWidth == 2480) else 20
+
     roi_list = get_roi_list(imgHeight, imgWidth)
     print(f"roi_list: {roi_list}")  # DEBUG
     max_roi_attempts = len(roi_list)
@@ -89,17 +94,42 @@ def process_image(path_image):
                 cv2.imwrite(f"gray_image_{i}.jpg", gray_image)
                 cv2.imwrite(f"canny_image_{i}.jpg", canny_image)
                 
-                # Find contours
+                # Find contours from Canny (catches unfilled bubbles)
                 contours, _ = cv2.findContours(canny_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
                 print(f"Number of contours in ROI {i}: {len(contours)}")
                 
-                # Find circles
-                circle_contours = find_circles(contours)
+                # Find circles from Canny
+                circle_contours = find_circles(contours, area_min, area_max)
+
+                # For solid-fill sheets: also detect dark blobs via threshold and merge
+                _, thresh = cv2.threshold(gray_image, 80, 255, cv2.THRESH_BINARY_INV)
+                blob_contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+                blob_circles = find_circles(blob_contours, area_min, area_max)
+                if blob_circles:
+                    if imgHeight == 3508 and imgWidth == 2480:
+                        # For solid-fill sheets, use blob detection only (more reliable)
+                        circle_contours = blob_circles
+                    else:
+                        # Merge, avoiding duplicates by checking center proximity
+                        existing_centers = set()
+                        for cnt in circle_contours:
+                            (cx, cy), _ = cv2.minEnclosingCircle(cnt)
+                            existing_centers.add((round(cx/20), round(cy/20)))
+                        for cnt in blob_circles:
+                            (cx, cy), _ = cv2.minEnclosingCircle(cnt)
+                            key = (round(cx/20), round(cy/20))
+                            if key not in existing_centers:
+                                circle_contours.append(cnt)
+                                existing_centers.add(key)
+                    print(f"After merge: {len(circle_contours)} circles in ROI {i}")
+
                 if not circle_contours:
                     print(f"No circle contours found in ROI {i}. Skipping.")
                     continue
                 
                 circle_centers = [(int(x), int(y), int(radius)) for cnt in circle_contours for (x, y), radius in [cv2.minEnclosingCircle(cnt)]]
+                # Filter out circles too close to ROI edges (likely artifacts)
+                circle_centers = [(x, y, r) for (x, y, r) in circle_centers if x > 30 and x < width_img - 30]
                 print(f"Number of circle centers in ROI {i}: {len(circle_centers)}")
                 
                 # Group circles by row
@@ -107,7 +137,7 @@ def process_image(path_image):
                 print(f"Number of grouped circles in ROI {i}: {len(grouped_circles)}")
                 
                 # Analyze groups
-                analysis_results, grouped_circles = analyze_groups(grouped_circles, gray_image, current_question_number)
+                analysis_results, grouped_circles = analyze_groups(grouped_circles, gray_image, current_question_number, intensity_threshold)
                 print(f"Analysis results for ROI {i}: {analysis_results}")
                 
                 if not analysis_results:

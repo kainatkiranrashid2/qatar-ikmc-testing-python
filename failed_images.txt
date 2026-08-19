@@ -1,0 +1,8 @@
+❌ Total failed: 4
+
+📁 Folder: 89
+  ANDREW ANAND ARACKEL.jpeg - Error: 500 - {"detail":"Image processing failed: Exception: Manual check required for C:\\Users\\Administrator\\Desktop\\IKMC 2026\\Qatar IKMC\\AnswerSheets\\89\\ANDREW ANAND ARACKEL.jpeg: No valid results after 3 ROI attempts"}
+  HAFZA FATIMA.jpeg - Error: 500 - {"detail":"Image processing failed: Exception: Manual check required for C:\\Users\\Administrator\\Desktop\\IKMC 2026\\Qatar IKMC\\AnswerSheets\\89\\HAFZA FATIMA.jpeg: No valid results after 5 ROI attempts"}
+  KIRANYA SAANVI G.jpeg - Error: 500 - {"detail":"Image processing failed: Exception: Manual check required for C:\\Users\\Administrator\\Desktop\\IKMC 2026\\Qatar IKMC\\AnswerSheets\\89\\KIRANYA SAANVI G.jpeg: No valid results after 2 ROI attempts"}
+  MUHAMMAD AYAAN.jpeg - Error: 500 - {"detail":"Image processing failed: Exception: Manual check required for C:\\Users\\Administrator\\Desktop\\IKMC 2026\\Qatar IKMC\\AnswerSheets\\89\\MUHAMMAD AYAAN.jpeg: No valid results after 5 ROI attempts"}
+

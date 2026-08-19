@@ -1,9 +1,10 @@
 import os
+import json
 import requests
 from PIL import Image
 
 # Set the FastAPI endpoint
-API_URL = "http://localhost:3001/process-file/"
+API_URL = "http://localhost:3003/process-file/"
 
 # Default folder paths
 default_folder_path_1 = r"C:\Users\Administrator\Desktop\IKMC 2025 Amina\KangarooQatar Sheets for results ikmc\Archive\120"
@@ -21,6 +22,7 @@ success_count = 0
 error_count = 0
 successful_images_by_folder = {}
 failed_images_by_folder = {}
+results_json = {}  # roll_number -> answers
 
 # === User Input Flow ===
 use_default = input(
@@ -43,7 +45,7 @@ if use_default == 'y':
 
     if mode == '2':
         # List available images
-        jpg_files = [f for f in os.listdir(folder_path) if f.lower().endswith(".jpg") and not f.startswith("._")]
+        jpg_files = [f for f in os.listdir(folder_path) if f.lower().endswith((".jpg", ".jpeg")) and not f.startswith("._")]
 
         if not jpg_files:
             print("No JPG files found in the selected folder.")
@@ -74,6 +76,10 @@ if use_default == 'y':
                 if response.status_code == 200:
                     success_count += 1
                     successful_images_by_folder.setdefault(folder_name, []).append(selected_file)
+                    data = response.json()
+                    results_json[data.get("roll_number", selected_file)] = {
+                        "file": selected_file, "answers": data.get("result", "")
+                    }
                     print(f"✅ Success: {selected_file}")
                 else:
                     error_count += 1
@@ -97,7 +103,7 @@ if use_default == 'y':
         for root, _, files in os.walk(folder_path):
             folder_name = os.path.basename(root)
             for file in files:
-                if file.lower().endswith(".jpg") and not file.startswith("._"):
+                if file.lower().endswith((".jpg", ".jpeg")) and not file.startswith("._"):
                     file_path = os.path.join(root, file)
                     try:
                         with Image.open(file_path) as img:
@@ -112,6 +118,10 @@ if use_default == 'y':
                         if response.status_code == 200:
                             success_count += 1
                             successful_images_by_folder.setdefault(folder_name, []).append(file)
+                            data = response.json()
+                            results_json[data.get("roll_number", file)] = {
+                                "file": file, "answers": data.get("result", "")
+                            }
                             print(f"✅ Success: {file}")
                         else:
                             error_count += 1
@@ -138,7 +148,7 @@ else:
     for root, _, files in os.walk(folder_path):
         folder_name = os.path.basename(root)
         for file in files:
-            if file.lower().endswith(".jpg") and not file.startswith("._"):
+            if file.lower().endswith((".jpg", ".jpeg")) and not file.startswith("._"):
                 file_path = os.path.join(root, file)
                 try:
                     with Image.open(file_path) as img:
@@ -153,6 +163,10 @@ else:
                     if response.status_code == 200:
                         success_count += 1
                         successful_images_by_folder.setdefault(folder_name, []).append(file)
+                        data = response.json()
+                        results_json[data.get("roll_number", file)] = {
+                            "file": file, "answers": data.get("result", "")
+                        }
                         print(f"✅ Success: {file}")
                     else:
                         error_count += 1
@@ -183,6 +197,12 @@ with open(error_log, 'w', encoding='utf-8') as f:
         for file in files:
             f.write(f"  {file}\n")
         f.write("\n")
+
+# === Save JSON results ===
+json_output = "results.json"
+with open(json_output, 'w', encoding='utf-8') as f:
+    json.dump(results_json, f, indent=2, ensure_ascii=False)
+print(f"📋 Results saved to '{json_output}'")
 
 # === Summary ===
 print("\n📊 Summary:")
